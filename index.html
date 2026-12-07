@@ -400,6 +400,8 @@ async function startCamera(){
 
   try{
 
+    if(window.self !== window.top && document.featurePolicy && typeof document.featurePolicy.allowsFeature === "function" && !document.featurePolicy.allowsFeature("camera")){throw new Error("Camera permission is blocked for this embedded page. Allow Camera for giovanni-gautam.github.io in the browser site settings.");}
+
     if(!window.isSecureContext){
 
       throw new Error(
