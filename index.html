@@ -400,8 +400,6 @@ async function startCamera(){
 
   try{
 
-    if(window.self !== window.top && document.featurePolicy && typeof document.featurePolicy.allowsFeature === "function" && !document.featurePolicy.allowsFeature("camera")){throw new Error("Camera permission is blocked for this embedded page. Allow Camera for giovanni-gautam.github.io in the browser site settings.");}
-
     if(!window.isSecureContext){
 
       throw new Error(
@@ -643,11 +641,14 @@ function sendGPSToParent(
     "#08714f";
 
 
-  if(window.parent && window.parent !== window){
+  if(
+    window.opener &&
+    !window.opener.closed
+  ){
 
     try{
 
-      window.parent.postMessage(
+      window.opener.postMessage(
         {
           type:
             "AURUM_GPS_COORDINATES",
@@ -849,7 +850,10 @@ window.addEventListener(
   "message",
   function(event){
 
-    if(window.parent === window || event.source !== window.parent){
+    if(
+      !window.opener ||
+      event.source !== window.opener
+    ){
 
       return;
     }
@@ -857,12 +861,6 @@ window.addEventListener(
 
     const data =
       event.data || {};
-
-    if(data.type === "AURUM_CAMERA_STOP"){
-      stopCamera();
-      if(gpsWatchId !== null){try{navigator.geolocation.clearWatch(gpsWatchId);}catch(e){}gpsWatchId=null;}
-      return;
-    }
 
 
     if(
@@ -1551,11 +1549,14 @@ function capture(){
    * Send the stamped image directly to the parent page.
    * No fetch, CORS, form navigation or blank response page.
    */
-  if(window.parent && window.parent !== window){
+  if(
+    window.opener &&
+    !window.opener.closed
+  ){
 
     try{
 
-      window.parent.postMessage(
+      window.opener.postMessage(
         {
           type:
             "AURUM_GPS_SELFIE_CAPTURE",
@@ -1718,14 +1719,15 @@ function goBack(){
   }
 
 
-  if(window.parent && window.parent !== window){
-    window.parent.postMessage({type:"AURUM_GPS_CAMERA_CLOSE"}, "*");
-    return;
-  }
   if(returnUrl){
-    window.location.href = returnUrl;
+
+    window.location.href =
+      returnUrl;
+
   }else{
+
     window.history.back();
+
   }
 
 }
