@@ -641,14 +641,11 @@ function sendGPSToParent(
     "#08714f";
 
 
-  if(
-    window.opener &&
-    !window.opener.closed
-  ){
+  if(window.parent && window.parent !== window){
 
     try{
 
-      window.opener.postMessage(
+      window.parent.postMessage(
         {
           type:
             "AURUM_GPS_COORDINATES",
@@ -850,10 +847,7 @@ window.addEventListener(
   "message",
   function(event){
 
-    if(
-      !window.opener ||
-      event.source !== window.opener
-    ){
+    if(window.parent === window || event.source !== window.parent){
 
       return;
     }
@@ -861,6 +855,12 @@ window.addEventListener(
 
     const data =
       event.data || {};
+
+    if(data.type === "AURUM_CAMERA_STOP"){
+      stopCamera();
+      if(gpsWatchId !== null){try{navigator.geolocation.clearWatch(gpsWatchId);}catch(e){}gpsWatchId=null;}
+      return;
+    }
 
 
     if(
@@ -1549,14 +1549,11 @@ function capture(){
    * Send the stamped image directly to the parent page.
    * No fetch, CORS, form navigation or blank response page.
    */
-  if(
-    window.opener &&
-    !window.opener.closed
-  ){
+  if(window.parent && window.parent !== window){
 
     try{
 
-      window.opener.postMessage(
+      window.parent.postMessage(
         {
           type:
             "AURUM_GPS_SELFIE_CAPTURE",
@@ -1719,15 +1716,14 @@ function goBack(){
   }
 
 
+  if(window.parent && window.parent !== window){
+    window.parent.postMessage({type:"AURUM_GPS_CAMERA_CLOSE"}, "*");
+    return;
+  }
   if(returnUrl){
-
-    window.location.href =
-      returnUrl;
-
+    window.location.href = returnUrl;
   }else{
-
     window.history.back();
-
   }
 
 }
