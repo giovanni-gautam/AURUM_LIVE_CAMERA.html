@@ -533,6 +533,21 @@ async function startCamera(){
 }
 
 
+function getAurumHost(){
+  try{
+    if(window.parent && window.parent !== window) return window.parent;
+    if(window.opener && !window.opener.closed) return window.opener;
+  }catch(e){}
+  return null;
+}
+
+function sendAurumMessage(data){
+  const host = getAurumHost();
+  if(!host) return false;
+  try{ host.postMessage(data, "*"); return true; }
+  catch(error){ console.error("Aurum parent communication failed:",error); return false; }
+}
+
 /* =====================================================
    SEND GPS TO AURUM SYNC
 ===================================================== */
@@ -641,41 +656,12 @@ function sendGPSToParent(
     "#08714f";
 
 
-  if(
-    window.opener &&
-    !window.opener.closed
-  ){
-
-    try{
-
-      window.opener.postMessage(
-        {
-          type:
-            "AURUM_GPS_COORDINATES",
-
-          latitude:
-            latitude,
-
-          longitude:
-            longitude,
-
-          accuracy:
-            gpsAccuracy
-        },
-        "*"
-      );
-
-    }catch(error){
-
-      console.error(
-        "GPS transfer error:",
-        error
-      );
-
-    }
-
-  }
-
+  sendAurumMessage({
+    type:"AURUM_GPS_COORDINATES",
+    latitude:latitude,
+    longitude:longitude,
+    accuracy:gpsAccuracy
+  });
 
   updateCaptureAvailability();
 }
@@ -850,13 +836,8 @@ window.addEventListener(
   "message",
   function(event){
 
-    if(
-      !window.opener ||
-      event.source !== window.opener
-    ){
-
-      return;
-    }
+    const host = getAurumHost();
+    if(!host || event.source !== host) return;
 
 
     const data =
@@ -1549,98 +1530,21 @@ function capture(){
    * Send the stamped image directly to the parent page.
    * No fetch, CORS, form navigation or blank response page.
    */
-  if(
-    window.opener &&
-    !window.opener.closed
-  ){
-
-    try{
-
-      window.opener.postMessage(
-        {
-          type:
-            "AURUM_GPS_SELFIE_CAPTURE",
-
-          image:
-            image,
-
-          tmCode:
-            tmCode,
-
-          latitude:
-            Number(latitude),
-
-          longitude:
-            Number(longitude),
-
-          accuracy:
-            gpsAccuracy,
-
-          area:
-            areaLocation,
-
-          exactLocation:
-            exactLocation
-
-        },
-        "*"
-      );
-
-      stopCamera();
-
-    }catch(error){
-
-      console.error(
-        "Capture transfer error:",
-        error
-      );
-
-      busy =
-        false;
-
-      document.getElementById("status")
-        .textContent =
-        "Transfer failed";
-
-      document.getElementById("status")
-        .style.color =
-        "#b3261e";
-
-      document.getElementById("msg")
-        .textContent =
-        "Unable to send the selfie back to Aurum Sync. Please try again.";
-
-      document.getElementById("msg")
-        .style.color =
-        "#b3261e";
-
-      updateCaptureAvailability();
-
-    }
-
+  if(sendAurumMessage({
+    type:"AURUM_GPS_SELFIE_CAPTURE",
+    image:image,
+    tmCode:tmCode,
+    latitude:Number(latitude),
+    longitude:Number(longitude),
+    accuracy:gpsAccuracy,
+    area:areaLocation,
+    exactLocation:exactLocation
+  })){
+    stopCamera();
   }else{
-
-    busy =
-      false;
-
-    document.getElementById("status")
-      .textContent =
-      "Aurum Sync window unavailable";
-
-    document.getElementById("status")
-      .style.color =
-      "#b3261e";
-
-    document.getElementById("msg")
-      .textContent =
-      "Please reopen LIVE GPS SELFIE from Aurum Sync.";
-
-    document.getElementById("msg")
-      .style.color =
-      "#b3261e";
-
-    updateCaptureAvailability();
-
+    busy = false;
+    document.getElementById("status").textContent = "Could not return selfie to Aurum Sync";
+    document.getElementById("msg").textContent = "Please close and reopen LIVE GPS SELFIE.";
   }
 
 }
@@ -1685,51 +1589,25 @@ function retake(){
 ===================================================== */
 
 function goBack(){
-
   stopCamera();
 
-  if(
-    gpsWatchId !== null
-  ){
-
-    try{
-
-      navigator.geolocation
-        .clearWatch(
-          gpsWatchId
-        );
-
-    }catch(error){}
-
-    gpsWatchId =
-      null;
+  if(gpsWatchId !== null){
+    try{ navigator.geolocation.clearWatch(gpsWatchId); }catch(error){}
+    gpsWatchId = null;
   }
 
-
-  if(
-    gpsTimer !== null
-  ){
-
-    clearTimeout(
-      gpsTimer
-    );
-
-    gpsTimer =
-      null;
+  if(gpsTimer !== null){
+    clearTimeout(gpsTimer);
+    gpsTimer = null;
   }
 
-
-  if(returnUrl){
-
-    window.location.href =
-      returnUrl;
-
+  if(window.parent && window.parent !== window){
+    sendAurumMessage({type:"AURUM_GPS_CAMERA_CLOSE"});
+  }else if(returnUrl){
+    window.location.href = returnUrl;
   }else{
-
     window.history.back();
-
   }
-
 }
 
 
